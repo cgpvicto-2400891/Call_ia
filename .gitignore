@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Environnements virtuels
+venv/
+env/
+ENV/
+.venv/
+
+# Variables d'environnement secrètes
+.env
+
+# Tests & Couverture
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs & Fichiers temporaires
+*.log
+local_emails/
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+*.swo

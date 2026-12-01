@@ -1,103 +1,195 @@
-# CallAI — Guide de démarrage
+# CallAI — Assistant Téléphonique Intelligent
 
-Assistant téléphonique intelligent en Python (Flask + Twilio + Claude).
+Assistant vocal téléphonique automatisé en Python basé sur **Flask**, **Twilio Voice (TwiML)** et **Anthropic Claude**.
 
-## Structure du projet
+L'assistant prend vos appels en votre absence, recueille les informations clés auprès de l'appelant (nom, numéro de rappel, objet de l'appel) dans un français naturel et fluide, puis vous transmet immédiatement un résumé structuré par courriel.
 
+---
+
+## 📁 Architecture du projet
+
+```text
+Python_automate/
+├── app.py               # Serveur Flask & endpoints Webhooks Twilio (/voice, /gather, /call-status, /)
+├── conversation.py      # Gestionnaire d'état en mémoire vive (messages, silences, statuts par CallSid)
+├── llm_helper.py        # Intégration Claude (Anthropic) : dialogue interactif, extraction JSON & résumé
+├── email_helper.py      # Notification par courriel HTML / texte (SMTP Gmail) avec archivage local de secours
+├── simulate_call.py     # Simulateur d'appels interactif et automatisé (testable en ligne de commande)
+├── requirements.txt     # Dépendances Python du projet
+├── pytest.ini           # Configuration du framework de test
+├── .env.example         # Modèle des variables d'environnement
+├── .gitignore           # Fichiers et dossiers exclus du suivi Git
+├── tests/               # Suite de tests unitaires et d'intégration
+│   ├── test_app.py
+│   ├── test_conversation.py
+│   ├── test_llm_helper.py
+│   └── test_email_helper.py
+└── local_emails/        # Copies locales des résumés générés (hors ligne ou échec SMTP)
 ```
-app.py             Serveur Flask, routes webhook Twilio
-conversation.py     Mémoire des conversations en cours (par CallSid)
-llm_helper.py       Appels au LLM (Claude) : questions + résumé
-email_helper.py     Envoi du résumé par courriel
-requirements.txt    Dépendances Python
-.env.example         Modèle des variables d'environnement
-```
 
-## 1. Installation
+---
+
+## 🚀 Fonctionnalités & Améliorations clés
+
+- **Dialogue naturel guidé** : Pose une question à la fois, s'adapte à ce que l'appelant a déjà dit, et conclut poliment dès que les 3 éléments sont obtenus.
+- **Résilience aux silences & bruits** : Détection des silences consécutifs avec relance polie et raccrochage automatique après dépassement du seuil de tolérance (évite les boucles infinies de facturation).
+- **Formatage TwiML conforme** : Réponses avec `Content-Type: application/xml` et voix naturelle française québécoise (`Polly.Chantal` / `fr-CA`).
+- **Tolérance aux pannes LLM & parsing sécurisé** : Nettoyage automatique des blocs Markdown pour éviter que la voix de synthèse ne lise du JSON à voix haute, et messages de courtoisie de secours en cas d'indisponibilité de l'API.
+- **Notification par courriel enrichie** : Messages au format multipart (texte brut + HTML soigné) avec horodatage, numéro d'appel et degré d'urgence.
+- **Mode hors-ligne / Archivage local** : Si le serveur SMTP n'est pas configuré, les résumés sont automatiquement enregistrés dans le dossier `local_emails/`.
+- **Simulateur d'appel CLI (`simulate_call.py`)** : Permet de tester et valider l'expérience conversationnelle directement dans votre terminal sans dépenser de crédits Twilio ni ouvrir de tunnel ngrok.
+- **Suite de tests automatisée (`pytest`)** : 23 tests unitaires couvrant 100% des cas nominaux et d'erreur.
+
+---
+
+## 🛠️ Installation
+
+### 1. Cloner et préparer l'environnement
 
 ```bash
-python -m venv venv
-source venv/bin/activate      # sur Windows : venv\Scripts\activate
+cd Python_automate
+
+# Créer un environnement virtuel Python
+python3 -m venv venv
+
+# Activer l'environnement
+# Linux / macOS :
+source venv/bin/activate
+# Windows :
+venv\Scripts\activate
+
+# Installer les dépendances
 pip install -r requirements.txt
+```
+
+### 2. Configurer les variables d'environnement
+
+Copiez le fichier d'exemple `.env.example` en `.env` :
+
+```bash
 cp .env.example .env
 ```
 
-Remplis ensuite le fichier `.env` avec :
-- Ta clé API Anthropic (console.anthropic.com)
-- Un mot de passe d'application Gmail (voir lien dans `email_helper.py`)
-- Le courriel du destinataire du résumé
+Puis ouvrez `.env` et ajustez les paramètres :
 
-## 2. Lancer le serveur localement
+```ini
+# Clé API Anthropic (https://console.anthropic.com)
+ANTHROPIC_API_KEY=sk-ant-api03-...
+ANTHROPIC_MODEL=claude-3-5-sonnet-20241022
+
+# Nom du propriétaire de la ligne
+OWNER_NAME=M. Ali
+
+# Paramètres de synthèse vocale Twilio
+VOICE_LANGUAGE=fr-CA
+VOICE_NAME=Polly.Chantal
+
+# Configuration courriel Gmail (Mot de passe d'application 16 caractères)
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=votre.courriel@gmail.com
+SMTP_PASSWORD=votre_mot_de_passe_application
+RECIPIENT_EMAIL=destinataire.du.resume@gmail.com
+
+# Serveur Flask
+PORT=5000
+DEBUG=False
+```
+
+> **Note Gmail** : Pour générer un mot de passe d'application pour `SMTP_PASSWORD`, activez l'authentification à deux facteurs sur votre compte Google puis rendez-vous sur [Google App Passwords](https://myaccount.google.com/apppasswords).
+
+---
+
+## 🧪 Tests & Simulation
+
+### 1. Exécuter les tests unitaires
+
+Pour lancer l'ensemble des tests automatisés :
+
+```bash
+pytest -v
+```
+
+Tous les tests doivent être au vert (`23 passed`).
+
+### 2. Tester avec le simulateur d'appel (CLI)
+
+Vous pouvez tester l'assistant immédiatement dans votre terminal sans avoir besoin de Twilio :
+
+```bash
+# Mode automatique hors-ligne (simulation complète pré-enregistrée)
+python simulate_call.py --auto --mock-llm
+
+# Mode interactif hors-ligne (vous dialoguez au clavier sans clé Anthropic)
+python simulate_call.py --mock-llm
+
+# Mode interactif réel (utilise votre vraie clé Anthropic définie dans .env)
+python simulate_call.py
+```
+
+---
+
+## 🌐 Déploiement en développement (Twilio + ngrok)
+
+### 1. Démarrer le serveur Flask
 
 ```bash
 python app.py
 ```
+Le serveur écoute par défaut sur `http://localhost:5000`. Vous pouvez tester son statut à l'adresse `http://localhost:5000/`.
 
-Le serveur tourne sur `http://localhost:5000`.
+### 2. Exposer le port avec ngrok
 
-## 3. Exposer ton serveur local à Internet avec ngrok
-
-Twilio a besoin d'une URL publique pour t'envoyer les webhooks. En développement,
-on utilise **ngrok** pour exposer ton `localhost` temporairement.
+Dans un second terminal :
 
 ```bash
-# installation (une fois)
-# macOS : brew install ngrok
-# sinon : https://ngrok.com/download
-
 ngrok http 5000
 ```
+Copiez l'URL HTTPS générée (ex : `https://xyz123.ngrok-free.app`).
 
-ngrok t'affiche une URL du type `https://abcd1234.ngrok-free.app` — garde-la, tu
-en as besoin à l'étape suivante. **Elle change à chaque redémarrage de ngrok**
-(sauf compte payant), donc il faudra remettre à jour la config Twilio si tu
-relances ngrok.
+### 3. Configurer les Webhooks sur la console Twilio
 
-## 4. Configurer ton numéro Twilio
+1. Rendez-vous sur [console.twilio.com](https://console.twilio.com) > **Phone Numbers** > **Manage** > **Active numbers**.
+2. Cliquez sur votre numéro de téléphone.
+3. Sous la section **Voice Configuration** :
+   - **A CALL COMES IN** : Sélectionner `Webhook`, URL : `https://TON-URL-NGROK.ngrok-free.app/voice`, Méthode : `HTTP POST`.
+   - **CALL STATUS CHANGES** : URL : `https://TON-URL-NGROK.ngrok-free.app/call-status`, Méthode : `HTTP POST`.
+4. Enregistrez la configuration (**Save configuration**).
 
-1. Va sur [console.twilio.com](https://console.twilio.com) → Phone Numbers → ton numéro
-2. Dans la section **Voice Configuration** :
-   - "A call comes in" → Webhook → `https://TON-URL-NGROK.ngrok-free.app/voice` → HTTP POST
-   - "Call status changes" (statusCallback) → `https://TON-URL-NGROK.ngrok-free.app/call-status` → HTTP POST
-3. Sauvegarde
+Vous pouvez désormais composer votre numéro Twilio : l'assistant décrochera et vous répondra !
 
-## 5. Tester avec ton numéro personnel (renvoi d'appel)
+---
 
-Pour tester avec ton vrai numéro plutôt que le numéro Twilio directement :
+## 🏭 Mise en production
 
-- Configure un **renvoi d'appel conditionnel** depuis ton téléphone vers le
-  numéro Twilio (ex: renvoi si non-réponse). La procédure exacte dépend de ton
-  opérateur (Bell, Rogers, Vidéotron, etc.) — demande-moi si tu veux la
-  marche à suivre précise pour le tien.
+Pour un déploiement continu et pérenne (sur un VPS, Railway, Render, Fly.io ou Docker) :
 
-Ou plus simple pour commencer : **appelle directement le numéro Twilio** pour
-valider que tout fonctionne, avant de te soucier du renvoi depuis ton numéro
-personnel.
+### Exécution avec Gunicorn (Serveur WSGI multi-workers)
 
-## 6. Déroulement d'un appel de test
+```bash
+gunicorn -w 4 -b 0.0.0.0:5000 app:app
+```
 
-1. Appelle le numéro Twilio
-2. L'assistant se présente et demande comment il peut t'aider
-3. Réponds à voix haute (nom, numéro, raison de l'appel)
-4. Une fois les 3 informations recueillies, l'assistant remercie et raccroche
-5. Un résumé est envoyé par courriel au destinataire configuré
+### Exemple de configuration systemd (`/etc/systemd/system/callai.service`)
 
-## Dépannage courant
+```ini
+[Unit]
+Description=CallAI Voice Assistant
+After=network.target
 
-- **Rien ne se passe à l'appel** → vérifie que ngrok tourne et que l'URL dans
-  Twilio correspond exactement à celle affichée par ngrok (elle change à
-  chaque redémarrage de ngrok).
-- **Erreur 500 dans les logs Flask** → regarde le terminal où `python app.py`
-  tourne, l'erreur Python complète s'y affiche.
-- **Le courriel n'arrive pas** → vérifie le mot de passe d'application Gmail
-  (pas ton mot de passe normal), et regarde les logs Flask pour l'erreur SMTP.
-- **La reconnaissance vocale comprend mal** → `language="fr-CA"` est déjà
-  configuré dans le code ; parle clairement et évite les environnements bruyants
-  pour tes tests.
+[Service]
+User=mr-robot
+WorkingDirectory=/home/mr-robot/Python_automate
+EnvironmentFile=/home/mr-robot/Python_automate/.env
+ExecStart=/home/mr-robot/Python_automate/venv/bin/gunicorn -w 4 -b 127.0.0.1:5000 app:app
+Restart=always
 
-## Prochaines améliorations possibles (hors scope du prototype de base)
+[Install]
+WantedBy=multi-user.target
+```
 
-- Remplacer le dictionnaire en mémoire par Redis (survit aux redémarrages)
-- Ajouter une gestion des cas d'erreur (appelant raccroche en plein milieu)
-- Déployer sur un serveur (Render, Railway, Fly.io) pour avoir une URL fixe
-  au lieu de ngrok
+Activez le service avec :
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now callai
+```
