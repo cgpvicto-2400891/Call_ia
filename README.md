@@ -13,7 +13,7 @@ Python_automate/
 ├── app.py               # Serveur Flask & endpoints Webhooks Twilio (/voice, /gather, /call-status, /)
 ├── conversation.py      # Gestionnaire d'état en mémoire vive (messages, silences, statuts par CallSid)
 ├── llm_helper.py        # Intégration Claude (Anthropic) : dialogue interactif, extraction JSON & résumé
-├── email_helper.py      # Notification par courriel HTML / texte (SMTP Gmail) avec archivage local de secours
+├── email_helper.py      # Notification par courriel HTML / texte (SMTP, Resend par défaut) avec archivage local de secours
 ├── simulate_call.py     # Simulateur d'appels interactif et automatisé (testable en ligne de commande)
 ├── requirements.txt     # Dépendances Python du projet
 ├── pytest.ini           # Configuration du framework de test
@@ -38,7 +38,7 @@ Python_automate/
 - **Notification par courriel enrichie** : Messages au format multipart (texte brut + HTML soigné) avec horodatage, numéro d'appel et degré d'urgence.
 - **Mode hors-ligne / Archivage local** : Si le serveur SMTP n'est pas configuré, les résumés sont automatiquement enregistrés dans le dossier `local_emails/`.
 - **Simulateur d'appel CLI (`simulate_call.py`)** : Permet de tester et valider l'expérience conversationnelle directement dans votre terminal sans dépenser de crédits Twilio ni ouvrir de tunnel ngrok.
-- **Suite de tests automatisée (`pytest`)** : 23 tests unitaires couvrant 100% des cas nominaux et d'erreur.
+- **Suite de tests automatisée (`pytest`)** : 24 tests unitaires couvrant 100% des cas nominaux et d'erreur.
 
 ---
 
@@ -75,7 +75,7 @@ Puis ouvrez `.env` et ajustez les paramètres :
 ```ini
 # Clé API Anthropic (https://console.anthropic.com)
 ANTHROPIC_API_KEY=sk-ant-api03-...
-ANTHROPIC_MODEL=claude-3-5-sonnet-20241022
+ANTHROPIC_MODEL=claude-haiku-4-5
 
 # Nom du propriétaire de la ligne
 OWNER_NAME=M. Ali
@@ -84,19 +84,24 @@ OWNER_NAME=M. Ali
 VOICE_LANGUAGE=fr-CA
 VOICE_NAME=Polly.Chantal
 
-# Configuration courriel Gmail (Mot de passe d'application 16 caractères)
-SMTP_SERVER=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=votre.courriel@gmail.com
-SMTP_PASSWORD=votre_mot_de_passe_application
+# Configuration courriel (Resend par SMTP, connexion SSL sur le port 465)
+EMAIL_HOST=smtp.resend.com
+EMAIL_PORT=465
+EMAIL_USER=resend
+EMAIL_PASSWORD=re_votre_cle_api_resend
+EMAIL_FROM="Nom <bonjour@votredomaine.ca>"
 RECIPIENT_EMAIL=destinataire.du.resume@gmail.com
+
+# Tunnel ngrok (optionnel) : démarré automatiquement si un jeton est fourni
+NGROK_AUTHTOKEN=votre_jeton_ngrok
+NGROK_URL=https://votre-domaine-reserve.ngrok-free.dev
 
 # Serveur Flask
 PORT=5000
 DEBUG=False
 ```
 
-> **Note Gmail** : Pour générer un mot de passe d'application pour `SMTP_PASSWORD`, activez l'authentification à deux facteurs sur votre compte Google puis rendez-vous sur [Google App Passwords](https://myaccount.google.com/apppasswords).
+> **Note** : le port 465 utilise une connexion SSL directe (`SMTP_SSL`); les autres ports utilisent STARTTLS. Pour Gmail, utilisez `SMTP_SERVER=smtp.gmail.com`, `SMTP_PORT=587` et un mot de passe d'application. Ne versionnez jamais votre fichier `.env`.
 
 ---
 
@@ -110,7 +115,7 @@ Pour lancer l'ensemble des tests automatisés :
 pytest -v
 ```
 
-Tous les tests doivent être au vert (`23 passed`).
+Tous les tests doivent être au vert (`24 passed`).
 
 ### 2. Tester avec le simulateur d'appel (CLI)
 

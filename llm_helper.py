@@ -21,8 +21,9 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# Modèle par défaut : Claude 3.5 Sonnet (ou Claude 3 Haiku pour rapidité d'exécution)
-DEFAULT_MODEL = "claude-3-5-sonnet-20241022"
+# Modèle par défaut : Claude Haiku 4.5 (rapide et économique, adapté à la voix).
+# Peut être remplacé via la variable d'environnement ANTHROPIC_MODEL.
+DEFAULT_MODEL = "claude-haiku-4-5"
 
 
 def get_model() -> str:
